@@ -11,9 +11,10 @@ const RouterContext = createContext<UIController>({
 	setAction: () => {},
 	setActionParam: () => {},
 	setConfirmation: () => {},
-	
+
 	handleActionChange: () => {},
-	handleViewChange: () => {}
+	handleViewChange: () => {},
+	navigate: () => {}
 })
 
 export default RouterContext

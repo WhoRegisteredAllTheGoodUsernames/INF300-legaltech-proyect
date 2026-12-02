@@ -12,6 +12,8 @@
   "dependencies": {
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
+    "docx": "^9.16.2",
+    "jspdf": "^4.2.1",
     "quill": "^2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

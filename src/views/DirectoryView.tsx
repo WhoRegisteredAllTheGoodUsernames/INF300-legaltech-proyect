@@ -1,294 +1,414 @@
+import { useState, useContext, useEffect } from 'react'
 import type { ListActions } from '@/types/view'
 import type { Contact } from '@/types/directory'
 import DataList from '@/components/DataList'
 import RouterContext from '@/RouterContext'
-import { useState, useContext, useEffect } from 'react'
 import { db } from '@/db'
+import { toDateInputValue, fromDateInputValue } from '@/utils/date'
 
-const toDateInputValue = (date: Date) => {
-	const year = date.getFullYear()
-	const month = String(date.getMonth() + 1).padStart(2, '0')
-	const day = String(date.getDate()).padStart(2, '0')
-	return `${year}-${month}-${day}`
+function createEmptyContact(): Contact {
+	return {
+		id: -1,
+		rut: '',
+		gender: 'Mujer',
+		full_name: '',
+		birthday: new Date(),
+		marital_status: 'Soltero/a',
+		direction: {
+			street: '',
+			number: '',
+			state: '',
+			city: '',
+			country: ''
+		},
+		bank_account: {
+			titular: '',
+			titular_id: '',
+			bank: 'Banco Estado',
+			type: 'Cuenta Vista'
+		}
+	}
 }
 
-const fromDateInputValue = (value: string) => {
-	const [year, month, day] = value.split('-').map(Number)
-	return new Date(year, month - 1, day)
-}
-
-const tempContactDefaultValue: Contact = {
-	id: -1,
-	rut: '',
-	gender: 'Mujer' as Contact['gender'],
-	full_name: '',
-	birthday: new Date(),
-	marital_status: 'Soltero/a' as Contact['marital_status'],
-	direction: {} as Contact['direction'],
-	bank_account: {} as Contact['bank_account']
+function normalizeContact(contact: Contact): Contact {
+	const empty = createEmptyContact()
+	return {
+		...empty,
+		...contact,
+		birthday: contact.birthday instanceof Date ? contact.birthday : new Date(contact.birthday),
+		direction: {
+			...empty.direction,
+			...(contact.direction ?? {})
+		},
+		bank_account: {
+			...empty.bank_account,
+			...(contact.bank_account ?? {})
+		}
+	}
 }
 
 function DirectoryView() {
-	const { actionParam, action, handleActionChange } = useContext(RouterContext)
+	const { actionParam, action, navigate, setConfirmation } = useContext(RouterContext)
 	const [error, setError] = useState('')
-	const [tempContact, setTempContact] = useState<Contact>(tempContactDefaultValue)
-	const [save, setSave] = useState(false)
+	const [tempContact, setTempContact] = useState<Contact>(createEmptyContact)
 
-	console.log(action)
+	function updateContact(updater: (prev: Contact) => Contact) {
+		setTempContact((prev) => updater(prev))
+		setConfirmation(true)
+	}
 
 	function handleCreate() {
-		setTempContact(tempContactDefaultValue)
+		setError('')
+		setTempContact(createEmptyContact())
+		setConfirmation(false)
+		navigate('directory', 'Create', -1)
+	}
+
+	async function handleSave(e: React.FormEvent) {
+		e.preventDefault()
+		setError('')
+
+		if (!tempContact.full_name.trim() || !tempContact.rut.trim()) {
+			setError('El nombre completo y el RUT son obligatorios.')
+			return
+		}
+
+		try {
+			if (tempContact.id === -1) {
+				const newContact: Omit<Contact, 'id'> = {
+					rut: tempContact.rut.trim(),
+					gender: tempContact.gender,
+					full_name: tempContact.full_name.trim(),
+					birthday: tempContact.birthday,
+					marital_status: tempContact.marital_status,
+					direction: tempContact.direction,
+					bank_account: tempContact.bank_account
+				}
+				await db.directory.add(newContact as Contact)
+			} else {
+				await db.directory.put({
+					...tempContact,
+					rut: tempContact.rut.trim(),
+					full_name: tempContact.full_name.trim()
+				})
+			}
+
+			setTempContact(createEmptyContact())
+			setConfirmation(false)
+			navigate('directory', 'View', -1)
+		} catch (err) {
+			setError(String(err))
+		}
 	}
 
 	useEffect(() => {
-		if (!tempContact || !save) {
+		if (actionParam === -1) {
 			return
 		}
 
-		const {id: _placeholder, ...newContact} = tempContact
-
-		db.directory.put(tempContact.id == -1 ? newContact : tempContact)
-			.catch((error) => setError(String(error)))
-			.then(() => {
-				setTempContact(tempContactDefaultValue)
-				setSave(false)
-				handleActionChange('directory', 'View', -1)
-			})
-	}, [save, tempContact, handleActionChange])
-
-
-
-	useEffect(() => {
-		if (actionParam == -1) {
-			return
-		}
-
-		switch (action) {
-			case 'Edit': {
-				db.directory.get(actionParam)
-					.then((contact) => setTempContact(contact ?? tempContactDefaultValue))
+		if (action === 'Edit') {
+			db.directory
+				.get(actionParam)
+				.then((contact) => {
+					setTempContact(contact ? normalizeContact(contact) : createEmptyContact())
+					setConfirmation(false)
+				})
+				.catch((err) => setError(String(err)))
+		} else if (action === 'Delete') {
+			const confirmed = confirm('¿Está seguro que quiere eliminar el contacto?')
+			if (!confirmed) {
+				navigate('directory', 'View', -1)
+				return
 			}
-			break
-			case 'Delete': {
-				const confirmation = confirm('¿Está seguro que quiere eliminar el contacto?')
 
-				if (!confirmation) {
-					handleActionChange('directory', 'View', -1)
-					return
-				}
-
-				db.directory.delete(actionParam)
-					.catch((error) => setError(String(error)))
-					.then(() => handleActionChange('directory', 'View', -1))
-			}
-			break
+			db.directory
+				.delete(actionParam)
+				.then(() => {
+					setConfirmation(false)
+					navigate('directory', 'View', -1)
+				})
+				.catch((err) => setError(String(err)))
 		}
+	}, [action, actionParam, navigate, setConfirmation])
 
-	}, [action, actionParam, handleActionChange])
-
-	//console.log(tempContact)
 	return (
-		<>
-		<div style={{ display: 'flex' }}>
-			<p><b>{error}</b></p>
-
-			<div style={{ flex: '50%' }}>
+		<div className='two-col-layout'>
+			<div className='col-panel'>
 				<h1>Directorio</h1>
-				
-				<button onClick={() => {handleActionChange('directory', 'Create', -1); handleCreate()}}>Crear nuevo contacto</button>
+
+				{error && <p className='error-text'>{error}</p>}
+
+				<button type='button' onClick={handleCreate}>
+					Crear nuevo contacto
+				</button>
 
 				<DataList
 					store='directory'
-					actions={{
-						'Editar': {'view': 'directory', 'action': 'Edit'},
-						'Eliminar': {'view': 'directory', 'action': 'Delete'}
-					} as ListActions}
+					actions={
+						{
+							Editar: { view: 'directory', action: 'Edit' },
+							Eliminar: { view: 'directory', action: 'Delete' }
+						} as ListActions
+					}
 				/>
 			</div>
-			<div style={{ flex: '50%' }}>
-			{action != 'Edit' && action != 'Create' ? (
-				<h2>Selecciona un contacto o crea uno</h2>
-			) : (
-				<>
-				<input
-					placeholder='Nombre del contacto'
-					value={tempContact?.full_name ?? ''}
-					onChange={(e) => setTempContact({
-						...tempContact,
-						id: tempContact.id,
-						full_name: e.target.value,
-					})}
-				/>
-				<input
-					placeholder='Rut del contacto'
-					value={tempContact?.rut ?? ''}
-					onChange={(e) => setTempContact({
-						...tempContact,
-						rut: e.target.value,
-					})}
-				/>
-				<input
-					type='date'
-					value={toDateInputValue(tempContact.birthday ?? new Date())}
-					onChange={(e) => setTempContact({
-						...tempContact,
-						birthday: fromDateInputValue(e.target.value),
-					})}
-				/>
-				<select
-					value={tempContact?.gender ?? 'Mujer'}
-					onChange={(e) => setTempContact({
-						...tempContact,
-						gender: e.target.value as Contact['gender'],
-					})}
-				>
-					<option value='Hombre'>Hombre</option>
-					<option value='Mujer'>Mujer</option>
-				</select>
-				<select
-					value={tempContact?.marital_status ?? 'Soltero/a'}
-					onChange={(e) => setTempContact({
-						...tempContact,
-						marital_status: e.target.value as Contact['marital_status'],
-					})}
-				>
-					<option value='Casado/a'>Casado/a</option>
-					<option value='Soltero/a'>Soltero/a</option>
-					<option value='Conviviente'>Conviviente</option>
-					<option value='Divorciado/a'>Divorciado/a</option>
-					<option value='Viudo/a'>Viudo/a</option>
-				</select>
-				<div>
-					<input
-						placeholder='Calle de la dirección'
-						value={tempContact.direction.street ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							direction: {
-								...tempContact.direction,
-								street: e.target.value
-							}})}
-					/>
-					<input
-						placeholder='Número de la dirección'
-						value={tempContact.direction.number ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							direction: {
-								...tempContact.direction,
-								number: e.target.value
-							}})}
-					/>
-					<input
-						placeholder='Comuna de la dirección'
-						value={tempContact.direction.state ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							direction: {
-								...tempContact.direction,
-								state: e.target.value
-							}})}
-					/>
-					<input
-						placeholder='Ciudad de la dirección'
-						value={tempContact.direction.city ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							direction: {
-								...tempContact.direction,
-								city: e.target.value
-							}})}
-					/>
-					<input
-						placeholder='País de la dirección'
-						value={tempContact.direction.country ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							direction: {
-								...tempContact.direction,
-								country: e.target.value
-							}})}
-					/>
-				</div>
-				<div>
-				{
-// export type BankAccount = {
-// 	titular: string,
-// 	titular_id: string,
-// 	bank: Bank,
-// 	type: BankAccountType
-// }
-				}
-					<input
-						placeholder='Titular de la cuenta bancaria'
-						value={tempContact.bank_account.titular ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							bank_account: {
-								...tempContact.bank_account,
-								titular: e.target.value
-							}})}
-					/>
-					<input
-						placeholder='Rut del titular de la cuenta bancaria'
-						value={tempContact.bank_account.titular_id ?? ''}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							bank_account: {
-								...tempContact.bank_account,
-								titular_id: e.target.value
-							}})}
-					/>
-					<select
-						value={tempContact.bank_account.bank ?? 'Banco Estado'}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							bank_account: {
-								...tempContact.bank_account,
-								bank: e.target.value as Contact['bank_account']['bank']
-							}})}
-					>
-						<option value='Banco Estado'>Banco Estado</option>
-						<option value='Banco de Chile / Edwards'>Banco de Chile / Edwards</option>
-						<option value='Banco de Crédito e Inversiones (BCI)'>Banco de Crédito e Inversiones (BCI)</option>
-						<option value='Banco Bice'>Banco Bice</option>
-						<option value='HSBC Bank'>HSBC Bank</option>
-						<option value='Banco Santander'>Banco Santander</option>
-						<option value='Itaú / Corpbanca'>Itaú / Corpbanca</option>
-						<option value='Banco Security'>Banco Security</option>
-						<option value='Scotiabank'>Scotiabank</option>
-						<option value='Scotiabank Azul (Ex BBVA)'>Scotiabank Azul (Ex BBVA)</option>
-						<option value='Banco Falabella'>Banco Falabella</option>
-						<option value='Banco Ripley'>Banco Ripley</option>
-						<option value='Banco Consorcio'>Banco Consorcio</option>
-						<option value='Banco BTG Pactual Chile'>Banco BTG Pactual Chile</option>
-						<option value='Banco Internacional'>Banco Internacional</option>
-						<option value='Banco Do Brasil'>Banco Do Brasil</option>
-						<option value='JP Morgan Chase Bank'>JP Morgan Chase Bank</option>
-						<option value='Banco de la Nación Argentina'>Banco de la Nación Argentina</option>
-						<option value='MUFG Bank (Ex The Bank of Tokyo)'>MUFG Bank (Ex The Bank of Tokyo)</option>
-						<option value='China Construction Bank'>China Construction Bank</option>
-						<option value='Bank of China'>Bank of China</option>
-					</select>
-					<select
-						value={tempContact.bank_account.type ?? 'Cuenta Vista'}
-						onChange={(e) => setTempContact({
-							...tempContact,
-							bank_account: {
-								...tempContact.bank_account,
-								type: e.target.value as Contact['bank_account']['type']
-							}})}
-					>
-						<option value='Cuenta corriente'>Cuenta corriente</option>
-						<option value='Cuenta Vista'>Cuenta Vista</option>
-					</select>
-				</div>
-				<button onClick={() => setSave(true)}>Guardar</button>
-				</>
-			)}
+
+			<div className='col-panel'>
+				{action !== 'Edit' && action !== 'Create' ? (
+					<h2>Selecciona un contacto o crea uno</h2>
+				) : (
+					<form className='stacked-form' onSubmit={handleSave}>
+						<h2>{action === 'Edit' ? 'Editar contacto' : 'Nuevo contacto'}</h2>
+
+						<label>
+							Nombre completo
+							<input
+								placeholder='Nombre del contacto'
+								value={tempContact.full_name}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										full_name: e.target.value
+									}))
+								}
+								required
+							/>
+						</label>
+
+						<label>
+							RUT
+							<input
+								placeholder='12.345.678-9'
+								value={tempContact.rut}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										rut: e.target.value
+									}))
+								}
+								required
+							/>
+						</label>
+
+						<label>
+							Fecha de nacimiento
+							<input
+								type='date'
+								value={toDateInputValue(tempContact.birthday)}
+								onChange={(e) => {
+									const parsed = fromDateInputValue(e.target.value)
+									if (!Number.isNaN(parsed.getTime())) {
+										updateContact((prev) => ({
+											...prev,
+											birthday: parsed
+										}))
+									}
+								}}
+							/>
+						</label>
+
+						<label>
+							Género
+							<select
+								value={tempContact.gender}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										gender: e.target.value as Contact['gender']
+									}))
+								}
+							>
+								<option value='Hombre'>Hombre</option>
+								<option value='Mujer'>Mujer</option>
+							</select>
+						</label>
+
+						<label>
+							Estado civil
+							<select
+								value={tempContact.marital_status}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										marital_status: e.target.value as Contact['marital_status']
+									}))
+								}
+							>
+								<option value='Casado/a'>Casado/a</option>
+								<option value='Soltero/a'>Soltero/a</option>
+								<option value='Conviviente'>Conviviente</option>
+								<option value='Divorciado/a'>Divorciado/a</option>
+								<option value='Viudo/a'>Viudo/a</option>
+							</select>
+						</label>
+
+						<fieldset className='form-group'>
+							<legend>Dirección</legend>
+							<input
+								placeholder='Calle'
+								value={tempContact.direction.street}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										direction: {
+											...prev.direction,
+											street: e.target.value
+										}
+									}))
+								}
+							/>
+							<input
+								placeholder='Número'
+								value={tempContact.direction.number}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										direction: {
+											...prev.direction,
+											number: e.target.value
+										}
+									}))
+								}
+							/>
+							<input
+								placeholder='Comuna'
+								value={tempContact.direction.state}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										direction: {
+											...prev.direction,
+											state: e.target.value
+										}
+									}))
+								}
+							/>
+							<input
+								placeholder='Ciudad'
+								value={tempContact.direction.city}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										direction: {
+											...prev.direction,
+											city: e.target.value
+										}
+									}))
+								}
+							/>
+							<input
+								placeholder='País'
+								value={tempContact.direction.country}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										direction: {
+											...prev.direction,
+											country: e.target.value
+										}
+									}))
+								}
+							/>
+						</fieldset>
+
+						<fieldset className='form-group'>
+							<legend>Cuenta bancaria</legend>
+							<input
+								placeholder='Titular de la cuenta'
+								value={tempContact.bank_account.titular}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										bank_account: {
+											...prev.bank_account,
+											titular: e.target.value
+										}
+									}))
+								}
+							/>
+							<input
+								placeholder='RUT del titular'
+								value={tempContact.bank_account.titular_id}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										bank_account: {
+											...prev.bank_account,
+											titular_id: e.target.value
+										}
+									}))
+								}
+							/>
+							<select
+								value={tempContact.bank_account.bank}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										bank_account: {
+											...prev.bank_account,
+											bank: e.target.value as Contact['bank_account']['bank']
+										}
+									}))
+								}
+							>
+								<option value='Banco Estado'>Banco Estado</option>
+								<option value='Banco de Chile / Edwards'>Banco de Chile / Edwards</option>
+								<option value='Banco de Crédito e Inversiones (BCI)'>
+									Banco de Crédito e Inversiones (BCI)
+								</option>
+								<option value='Banco Bice'>Banco Bice</option>
+								<option value='HSBC Bank'>HSBC Bank</option>
+								<option value='Banco Santander'>Banco Santander</option>
+								<option value='Itaú / Corpbanca'>Itaú / Corpbanca</option>
+								<option value='Banco Security'>Banco Security</option>
+								<option value='Scotiabank'>Scotiabank</option>
+								<option value='Scotiabank Azul (Ex BBVA)'>Scotiabank Azul (Ex BBVA)</option>
+								<option value='Banco Falabella'>Banco Falabella</option>
+								<option value='Banco Ripley'>Banco Ripley</option>
+								<option value='Banco Consorcio'>Banco Consorcio</option>
+								<option value='Banco BTG Pactual Chile'>Banco BTG Pactual Chile</option>
+								<option value='Banco Internacional'>Banco Internacional</option>
+								<option value='Banco Do Brasil'>Banco Do Brasil</option>
+								<option value='JP Morgan Chase Bank'>JP Morgan Chase Bank</option>
+								<option value='Banco de la Nación Argentina'>
+									Banco de la Nación Argentina
+								</option>
+								<option value='MUFG Bank (Ex The Bank of Tokyo)'>
+									MUFG Bank (Ex The Bank of Tokyo)
+								</option>
+								<option value='China Construction Bank'>China Construction Bank</option>
+								<option value='Bank of China'>Bank of China</option>
+							</select>
+							<select
+								value={tempContact.bank_account.type}
+								onChange={(e) =>
+									updateContact((prev) => ({
+										...prev,
+										bank_account: {
+											...prev.bank_account,
+											type: e.target.value as Contact['bank_account']['type']
+										}
+									}))
+								}
+							>
+								<option value='Cuenta corriente'>Cuenta corriente</option>
+								<option value='Cuenta Vista'>Cuenta Vista</option>
+							</select>
+						</fieldset>
+
+						<div className='button-row'>
+							<button type='submit'>Guardar</button>
+							<button
+								type='button'
+								onClick={() => navigate('directory', 'View', -1)}
+							>
+								Cancelar
+							</button>
+						</div>
+					</form>
+				)}
 			</div>
 		</div>
-		</>
 	)
 }
 

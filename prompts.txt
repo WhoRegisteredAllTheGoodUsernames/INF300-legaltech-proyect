@@ -1,0 +1,30 @@
+# IAs usadas
+
+ - Gemini: Depuración general y resolución de dudas rápidas técnicas (acceso rápido a info de documentación)
+ - Antigravity: Generación de código para finalización de implementación
+
+# Contexto
+
+What is this proyect:
+ A completely client-side parametric contract generator, with support for contract templates, basic directory integration an PDF/Word exporting.
+
+This is the stack:
+ - General User interface: Web only, client-side, with React, Vite and Typescript in Node.js
+ - Editor function for templates and parametric entities: Quill, using their Delta format for the templates and Quill/Parchment Blot's format for defining parametric stuff
+ - Database and connector: IndexedDB (browser's local DB) and Dexie for all DB operations
+ - Extra format exporting: Docx with docx (node library) and PDF with jsPDF
+
+This is whats done:
+ - Directory view and contact CRUD (src/views/DirectoryView.tsx)
+ - Index page with default actions for each view (src/views/IndexView.tsx)
+ - View and action handlers (src/App.tsx and RouterContent.tsx)
+ - IndexedDB connection and models for contact and templates (src/db.ts)
+ - A general purpose dynamic entity list for contacts and templates, with action buttons (src/components/DataList.tsx)
+ - Parametric contract and template structure data structures and classes in Quill's Blot format (src/registry.ts)
+ - Types related to entities like contacts, templates, views, allowed view's actions and custom Quill Blots (src/types/*)
+
+This is what's NOT going to be done:
+ - A complex or pretty user interface: Just plain HTML with functional CSS styling (like colors for differentiating entities, borders for container blots, columns when needed, etc).
+ - Complex operations for clauses: AND ('y'), OR ('o') and parenthesis are not going to be done right now; only basic comparation and negation.
+ - Support for different types in operations: The variables' types should match.
+

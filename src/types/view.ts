@@ -2,7 +2,7 @@ export type Action = 'View' | 'Create' | 'Edit' | 'Delete' | 'Default'
 
 export type ListAction = {
 	view: string,
-	action: string
+	action: Action
 }
 
 export type ListActions = {
@@ -16,8 +16,6 @@ export type View = {
 	actions: Action[]
 }
 
-// Por ahora puse todo xd
-
 export type UIController = {
 	view: string,
 	action: string,
@@ -28,15 +26,16 @@ export type UIController = {
 	setAction: (action: string) => void,
 	setActionParam: (actionParam: number) => void,
 	setConfirmation: (confirmation: boolean) => void,
-	
+
 	handleActionChange: (nextActionView: string, nextAction: string, actionParam: number) => void,
-	handleViewChange: (nextView: string) => void
+	handleViewChange: (nextView: string) => void,
+	navigate: (nextView: string, nextAction?: Action, nextParam?: number) => void
 }
 
 export const DefaultViews: Views = {
 	'template': {
 		'title': 'Plantillas',
-		'actions': ['View', 'Create', 'Edit', 'Default']
+		'actions': ['View', 'Create', 'Edit', 'Delete', 'Default']
 	},
 	'document': {
 		'title': 'Documentos',

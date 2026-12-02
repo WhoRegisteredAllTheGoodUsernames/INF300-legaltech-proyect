@@ -1,4 +1,15 @@
-export const typeMap = {
+export type ParamType = 'number' | 'string' | 'date' | 'boolean'
+
+export type ContactAttrKey =
+	| 'rut'
+	| 'gender'
+	| 'full_name'
+	| 'birthday'
+	| 'marital_status'
+	| 'direction'
+	| 'bank_account'
+
+export const typeMap: Record<ParamType, string> = {
 	'number': 'Número',
 	'string': 'Cadena de texto',
 	'date': 'Fecha',
@@ -13,7 +24,7 @@ export const nameMap = {
 	'variable': 'La Variable'
 }
 
-export const contactAttrMap = {
+export const contactAttrMap: Record<ContactAttrKey, string> = {
 	'rut': 'Rol Único Tributario',
 	'gender': 'Género',
 	'full_name': 'Nombre Completo',
@@ -43,83 +54,90 @@ export type BlotContact = {
 
 export type BlotContactAttr = {
 	blotContactId: number
-	contactAttr: 'rut' | 'gender' | 'full_name' | 'birthday' | 'marital_status' | 'direction' | 'bank_account'
+	contactAttr: ContactAttrKey
 	blotContactAttrId: string
 	attrLabel: string
 }
 
 export type BlotField = {
 	fieldLabel: string
-	fieldType: 'number' | 'string' | 'date' | 'boolean'
+	fieldType: ParamType
 }
 
 export type BlotVariable = {
 	variableName: string
-	variableType: 'number' | 'string' | 'date' | 'boolean'
+	variableType: ParamType
 }
 
 export type BlotClauseUnaryOperator = {
 	operatorName: string
-	variableName: string 
+	variableName: string
 	variableType: 'boolean'
 }
 
-export type BlotClauseBinaryOperator = {
-	operatorName: string
-	variableName1: string
-	variableName2: string
-	parametro1: undefined
-	variableType: 'number' | 'boolean' | 'string'
-} | {
-	operatorName: string
-	variableName1: string
-	variableName2: undefined
-	parametro1: number
-	variableType: 'number'
-} | {
-	operatorName: string
-	variableName1: string
-	variableName2: undefined
-	parametro1: string
-	variableType: 'string'
-} | {
-	operatorName: string
-	variableName1: string
-	variableName2: undefined
-	parametro1: boolean
-	variableType: 'boolean'
-}
+export type BlotClauseBinaryOperator =
+	| {
+		operatorName: string
+		variableName1: string
+		variableName2: string
+		parametro1: undefined
+		variableType: ParamType
+	}
+	| {
+		operatorName: string
+		variableName1: string
+		variableName2: undefined
+		parametro1: number
+		variableType: 'number'
+	}
+	| {
+		operatorName: string
+		variableName1: string
+		variableName2: undefined
+		parametro1: string
+		variableType: 'string' | 'date'
+	}
+	| {
+		operatorName: string
+		variableName1: string
+		variableName2: undefined
+		parametro1: boolean
+		variableType: 'boolean'
+	}
 
-// Después se me ocurrirá como implementar los parentesis
-// Creo que dejaré las operaciones 'y' y 'o' para despues xd
-export type BlotClauseOperator = {
-	type: 'negar'
-	operator1: BlotClauseUnaryOperator
-	operator2: undefined
-} | {
-	type: 
-		'es mayor que' |
-		'es menor que' |
-		'es mayor o igual que' |
-		'es menor o igual que'
-	// operator1: Extract<BlotClauseBinaryOperator, {variableType: 'number'}>
-	operator1: BlotClauseBinaryOperator
-	operator2: undefined
-} | {
-	type:
-		'es igual que' |
-		'no es igual que'
-	operator1: BlotClauseBinaryOperator
-	operator2: undefined
-} | {type: 'nop', operator1: null, operator2: null}
-// {
-// 	type:
-// 		'y' | 'o'
-// 	operator1: BlotClauseOperator
-// 	operator2: BlotClauseOperator
-// }
+export type BlotClauseOperator =
+	| {
+		type: 'negar'
+		operator1: BlotClauseUnaryOperator
+		operator2: undefined
+	}
+	| {
+		type:
+			| 'es mayor que'
+			| 'es menor que'
+			| 'es mayor o igual que'
+			| 'es menor o igual que'
+		operator1: BlotClauseBinaryOperator
+		operator2: undefined
+	}
+	| {
+		type: 'es igual que' | 'no es igual que'
+		operator1: BlotClauseBinaryOperator
+		operator2: undefined
+	}
+	| {
+		type: 'nop'
+		operator1: null
+		operator2: null
+	}
 
 export type BlotClause = {
 	clauseLabel: string
 	clauseExpresion: BlotClauseOperator
+}
+
+export const DEFAULT_CLAUSE_EXPRESION: BlotClauseOperator = {
+	type: 'nop',
+	operator1: null,
+	operator2: null
 }
