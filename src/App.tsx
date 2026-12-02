@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { DefaultViews, type UIController } from '@/types/view'
 import Navbar from "@/components/Navbar"
 import IndexView from '@/views/IndexView'
@@ -19,35 +19,41 @@ function App() {
 	const [actionParam, setActionParam] = useState(-1)
 	const [confirmation, setConfirmation] = useState(false)
 
-	const handleUIChange = (actualValue: string, nextValue: string, handler: (value: string) => void) => {
-		if (actualValue == nextValue){
-			return
-		}
-
-		if (confirmation){
-			const userConfirms = confirm("Hay cambios no guardados. ¿Desea salir igualmente?")
-
-			if (userConfirms){
-				setConfirmation(false)
-				handler(nextValue)
-			} else {
+	const handleUIChange = useCallback(
+		(actualValue: string, nextValue: string, handler: (value: string) => void) => {
+			if (actualValue == nextValue){
 				return
 			}
-		}
 
-		handler(nextValue)
-	}
+			if (confirmation){
+				const userConfirms = confirm("Hay cambios no guardados. ¿Desea salir igualmente?")
 
-	const handleViewChange = (nextView: string) => {
-		handleUIChange(view, nextView, setView)
-	}
+				if (userConfirms){
+					setConfirmation(false)
+					return handler(nextValue)
+				} else {
+					return
+				}
+			}
 
-	const handleActionChange = (nextActionView: string, nextAction: string, actionParam: number) => {
-		if (action != nextAction && DefaultViews[nextActionView].actions.find((action) => action == nextAction)){
-			setActionParam(actionParam)
-			handleUIChange(action, nextAction, setAction)
-		}
-	}
+			handler(nextValue)
+		}, [confirmation]
+	)
+
+	const handleViewChange = useCallback(
+		(nextView: string) => {
+			handleUIChange(view, nextView, setView)
+		}, [handleUIChange, view]
+	)
+
+	const handleActionChange = useCallback(
+		(nextActionView: string, nextAction: string, actionParam: number) => {
+			if (action != nextAction && DefaultViews[nextActionView].actions.find((action) => action == nextAction)){
+				setActionParam(actionParam)
+				handleUIChange(action, nextAction, setAction)
+			}
+		}, [action, handleUIChange]
+	)
 
 	const UIController = {
 		view: view,

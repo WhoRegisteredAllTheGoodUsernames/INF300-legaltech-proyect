@@ -58,5 +58,5 @@ export type Contact = {
 	birthday: Date,
 	marital_status: MaritalStatus,
 	direction: Direction
-	bank_accounts: BankAccount[]
+	bank_account: BankAccount
 }

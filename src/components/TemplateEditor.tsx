@@ -1,6 +1,6 @@
 import { use } from 'react'
 import type { Template } from '@/types/template'
-import QuillEditor from '@/components/QuillEditor'
+import { QuillEditor } from '@/components/QuillEditor'
 
 function TemplateEditor({
 	templatePromise
@@ -10,7 +10,9 @@ function TemplateEditor({
 	const template = use(templatePromise)
 
 	return (
-		<QuillEditor/>
+		<QuillEditor
+			embedToolbar={true}
+		/>
 	)
 }
 

@@ -37,9 +37,10 @@ function DataList({
 	actions: ListActions
 }) {
 
+	const { action } = useContext(RouterContext)
 	const itemsPromise = useMemo(
 		() => db.table(store).toArray() as Promise<Template[] | Contact[]>,
-			[store]
+			[store, action]
 	)
 
 	return (

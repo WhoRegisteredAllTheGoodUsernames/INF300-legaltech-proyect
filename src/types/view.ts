@@ -44,7 +44,7 @@ export const DefaultViews: Views = {
 	},
 	'directory': {
 		'title': 'Directorio',
-		'actions': ['View', 'Create', 'Edit', 'Default']
+		'actions': ['View', 'Create', 'Edit', 'Delete', 'Default']
 	},
 	'index': {
 		'title': 'Inicio',
